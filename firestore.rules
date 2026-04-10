@@ -1,0 +1,159 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: uid, email, displayName, photoURL, bio, anonymousMode, reactionStats
+    //
+    // Collection: posts
+    // Fields: authorId, authorName, authorPhoto, caption, mediaUrl, mediaType, createdAt, likesCount, reactions, repostCount, mood, expiresAt, isAnonymous, hitReasons
+    //
+    // Collection: notifications
+    // Fields: userId, type, fromName, fromPhoto, content, createdAt, read
+    //
+    // Collection: chats
+    // Fields: participants, lastMessage, updatedAt
+    //
+    // Collection: chats/{chatId}/messages
+    // Fields: chatId, senderId, text, imageUrl, createdAt
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "brinda.cv.2024.csd@rajalakshmi.edu.in" && request.auth.token.email_verified == true));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid is string &&
+             data.email is string &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() < 100)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() < 500)) &&
+             (!('anonymousMode' in data) || data.anonymousMode is bool) &&
+             (!('role' in data) || data.role in ['admin', 'user']);
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll(['authorId', 'mediaUrl', 'mediaType', 'createdAt']) &&
+             data.authorId is string &&
+             data.mediaUrl is string &&
+             data.mediaType in ['image', 'video', 'audio', 'text'] &&
+             (!('caption' in data) || (data.caption is string && data.caption.size() < 2000)) &&
+             (!('mood' in data) || data.mood in ['Calm', 'Deep', 'Chaos', 'Funny']) &&
+             (!('isAnonymous' in data) || data.isAnonymous is bool);
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['postId', 'authorId', 'text', 'createdAt']) &&
+             data.postId is string &&
+             data.authorId == request.auth.uid &&
+             data.text is string && data.text.size() < 1000 &&
+             (!('parentId' in data) || data.parentId is string);
+    }
+
+    function isValidFollow(data) {
+      return data.keys().hasAll(['followerId', 'followingId', 'createdAt']) &&
+             data.followerId == request.auth.uid &&
+             data.followingId is string &&
+             data.followerId != data.followingId;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'type', 'createdAt']) &&
+             data.userId is string &&
+             data.type in ['reaction', 'repost', 'message', 'follow', 'comment'] &&
+             (data.createdAt is string || data.createdAt is timestamp);
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['chatId', 'senderId', 'createdAt']) &&
+             data.chatId is string &&
+             data.senderId == request.auth.uid &&
+             (!('text' in data) || (data.text is string && data.text.size() < 5000));
+    }
+
+    function isValidChat(data) {
+      return data.keys().hasAll(['participants', 'updatedAt', 'type']) &&
+             data.participants is list &&
+             data.participants.size() >= 2 &&
+             request.auth.uid in data.participants &&
+             data.type in ['direct', 'group'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == 'user';
+      allow update: if (isOwner(userId) || isAdmin()) && isValidUser(request.resource.data) && 
+                    (isOwner(userId) ? request.resource.data.role == resource.data.role : true);
+    }
+
+    match /posts/{postId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid && isValidPost(request.resource.data);
+      allow update: if isAuthenticated() && (
+        (resource.data.authorId == request.auth.uid && isValidPost(request.resource.data)) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'reactions', 'repostCount', 'hitReasons']))
+      );
+      allow delete: if isAuthenticated() && (resource.data.authorId == request.auth.uid || isAdmin());
+
+      match /comments/{commentId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && isValidComment(request.resource.data);
+        allow update: if isAuthenticated() && (resource.data.authorId == request.auth.uid || isAdmin());
+        allow delete: if isAuthenticated() && (resource.data.authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /follows/{followId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidFollow(request.resource.data);
+      allow delete: if isAuthenticated() && (resource.data.followerId == request.auth.uid || isAdmin());
+    }
+
+    match /notifications/{notifId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidNotification(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /chats/{chatId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.participants;
+      allow create: if isAuthenticated() && isValidChat(request.resource.data);
+      allow update: if isAuthenticated() && request.auth.uid in resource.data.participants;
+      
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow create: if isAuthenticated() && 
+                      request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
+                      isValidMessage(request.resource.data);
+      }
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

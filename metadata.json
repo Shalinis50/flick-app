@@ -1,0 +1,8 @@
+{
+  "name": "Remix: flick",
+  "description": "A production-ready social media interaction platform with real-time chat, voice/video calls, AI-powered features, and dynamic feeds.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

@@ -1,11 +1,63 @@
-<div align="center">
+# Flick Social Media MVP
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Flick is a modern, AI-powered social media application designed for vertical reels, real-time messaging, and AI-driven content analysis.
 
-  <h1>Built with AI Studio</h2>
+## Features
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+- **TikTok-style Reels**: Vertical scrolling feed with gesture-based interactions.
+- **Flick Gestures**:
+  - Swipe Right: Relatable
+  - Swipe Left: Not interested
+  - Swipe Up: Deep
+  - Swipe Down: Skip
+- **Repost System**: 2-step confirmation with reason tracking.
+- **Direct Messaging**: Real-time chat with image support and simulated calls.
+- **AI Assistant**: Powered by Gemini for captions and general assistance.
+- **Image AI Search**: Object and place detection using Gemini Vision.
+- **Authentication**: Firebase Auth (Email/Password + Google).
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Tech Stack
 
-</div>
+- **Frontend**: React (Vite), Tailwind CSS, Framer Motion.
+- **Backend**: Firebase (Auth, Firestore, Storage).
+- **AI**: Google Gemini API.
+
+## Setup Instructions
+
+### 1. Firebase Setup
+- Create a Firebase project at [console.firebase.google.com](https://console.firebase.google.com).
+- Enable **Authentication** (Email/Password & Google).
+- Enable **Cloud Firestore** and **Cloud Storage**.
+- Copy your Firebase config to `firebase-applet-config.json`.
+
+### 2. AI Setup
+- The app uses the **Gemini API**.
+- Ensure `GEMINI_API_KEY` is set in your environment or provided via the platform secrets.
+
+### 3. Local Development
+```bash
+npm install
+npm run dev
+```
+
+## Deployment
+
+### Firebase Hosting
+1. Install Firebase CLI: `npm install -g firebase-tools`
+2. Login: `firebase login`
+3. Initialize: `firebase init hosting`
+4. Build: `npm run build`
+5. Deploy: `firebase deploy --only hosting`
+
+## GitHub Commands
+
+```bash
+git init
+git add .
+git commit -m "Initial commit: Flick MVP"
+git remote add origin https://github.com/yourusername/flick-app.git
+git push -u origin main
+```
+
+## License
+MIT
